@@ -1,64 +1,79 @@
-# TernaryPEFT
+<p align="center">
+  <img src="docs/readme/mark.svg" width="100" alt="TernaryPEFT">
+</p>
 
-**Native PyTorch adapter training for packed ternary LLMs.** TernaryPEFT keeps supported PTQ1_0 base weights packed, trains LoRA adapters with teacher-forced PyTorch operations, supports reusable frozen-prefix activation caches, and exports GGUF LoRA adapters for evaluation in the original inference runtime.
+<h1 align="center">TernaryPEFT</h1>
 
-> **Alpha: 0.1.0a1.** Experimental and narrowly validated. The measured model is Bonsai 2.5 27B PTQ1_0 on one NVIDIA L4. This is not a general GGUF trainer or a production-ready model-quality claim.
+<p align="center">
+  <strong>Train adapters. Keep the original ternary model.</strong><br>
+  PyTorch fine-tuning for packed LLMs, reusable activation caches and GGUF LoRA export.
+</p>
 
-| Frozen-prefix cached epoch | Peak allocated VRAM | Subsequent-epoch throughput |
-|---:|---:|---:|
-| 62.42 s | 1.74 GB | 5.383 supervised tokens/s |
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-537c96?style=flat-square"></a>
+  <img alt="Version: 0.1.0a1" src="https://img.shields.io/badge/version-0.1.0a1-d69c55?style=flat-square">
+  <img alt="PyTorch" src="https://img.shields.io/badge/backend-PyTorch-EE4C2C?style=flat-square">
+  <img alt="Validated format: PTQ1_0" src="https://img.shields.io/badge/validated-PTQ1__0-279b85?style=flat-square">
+</p>
 
-Measured over 48 training examples with 60 of 64 transformer blocks frozen. This cached epoch is approximately **5.30× faster** than direct training and used **80.1% less peak allocated VRAM**. Cache construction took 396.44 s and is a one-time cost; it amortized during epoch two. These figures are narrow experimental measurements, not general performance guarantees.
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#support-and-limitations">Support</a>
+</p>
 
-## What it provides
+<p align="center">
+  <img src="docs/readme/benchmark.svg" width="100%" alt="M11 benchmark: cached epochs take 62.42 seconds instead of 331.10, and peak allocated VRAM drops from 8.74 GB to 1.74 GB.">
+</p>
 
-- A PyTorch facade for teacher-forced forward, custom loss, backward, and optimizer steps while the base tensors remain packed.
-- Chunked BF16 restoration of packed weights during computation; the full base is not stored as BF16/FP32.
-- LoRA attachment to selected supported layers and ordinary user-owned PyTorch training loops.
-- Fingerprinted, checksummed frozen-prefix activation caches with separate build, inspect, train, and cleanup operations.
-- Safetensors adapter/checkpoint save and resume, plus GGUF LoRA export through a pinned external PrismML converter.
-- Native PrismML evaluation; this package does not implement autoregressive generation.
+> **Alpha · 0.1.0a1.** Validated end to end on one model: Bonsai 2.5 27B PTQ1_0, using one NVIDIA L4. The figures above describe cached suffix training on 48 examples, with 60 of 64 transformer blocks frozen. They exclude the one-time cache construction cost. This is not a general-purpose GGUF trainer.
 
-## Validation
+## Why TernaryPEFT?
 
-The full training/export/native-inference cycle has only been exercised on **PrismML Bonsai 2.5 27B PTQ1_0**, model revision `28a7093cc25bc151cc2b284c5570f12ce343fdcf`, using one Colab NVIDIA L4. It is an experimental support target, not a promise that other PTQ1_0 models or GGUF files work.
+A packed ternary model is small enough to run efficiently, but fine-tuning it is a different problem. TernaryPEFT lets you attach LoRA adapters to the original packed model and train them using ordinary PyTorch code, without keeping a full BF16 copy of the base model in GPU memory or requantizing the original weights.
 
-| M11 direct vs cached | Direct | Cached |
-|---|---:|---:|
-| Subsequent epoch | 331.10 s | 62.42 s |
-| Peak allocated VRAM | 8.74 GB | 1.74 GB |
-| Peak reserved VRAM | 14.59 GB | 2.22 GB |
-| Supervised tokens/s | 1.015 | 5.383 |
+When only the last few layers are trainable, there is another opportunity: the earlier, frozen layers produce the same hidden states for the same inputs. Instead of computing those states again every epoch, you can save them once and train just the remaining layers.
 
-The run used 48 training examples, a frozen prefix of 60/64 blocks, and 68 cache records. Cache construction was 396.44 s (92.94 MiB); a fresh training process loaded only the suffix and cache rows. The reported parity probe covered 12 updates at sequence lengths 128, 256, 512, and 1024: supervised logits, loss, gradients, and updated adapter parameters matched exactly in those paired updates. Full-epoch final weights were close, not bit-identical.
-
-The frozen M6 Y-only positive control scored **0/8** exact on the held-out test split for the base, **8/8** after direct training, and **7/8** after cached training. Disabling the adapter restored base outputs exactly on all **56/56** evaluation prompts. This is a small synthetic symbolic-mapping control, not evidence of general instruction-following or conversational ability.
-
-Known negative or incomplete results matter: a three-field control did not learn all fields; Torch/PrismML parity is approximate; the evaluations are small; physical GPUs with 4–12 GB VRAM were not tested (allocator caps on the L4 are not physical-GPU tests); cache construction is expensive; only a restricted suffix/module placement is validated; and SpeechLoRA/EmotionLoRA quality is unconfirmed.
-
-### Supported model
-
-Only the pinned Bonsai 2.5 27B PTQ1_0 revision has passed the end-to-end loader, training, export, and native-runtime checks. Other PTQ1_0 models, quantizers, and arbitrary GGUF files are unverified.
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>01 · Train on packed weights</strong><br><br>Keep the original base tensors packed. Restore weights in BF16 chunks when they are needed for computation.</td>
+    <td width="50%" valign="top"><strong>02 · Reuse the frozen prefix</strong><br><br>Build a checked activation cache once and load only the suffix into GPU memory during compatible training runs.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>03 · Use your own PyTorch loop</strong><br><br>Choose the loss, optimizer and supported LoRA targets. Save and resume training checkpoints.</td>
+    <td valign="top"><strong>04 · Export back to GGUF</strong><br><br>Save adapters as Safetensors and export GGUF LoRA through the external PrismML converter for native inference.</td>
+  </tr>
+</table>
 
 ## Installation
 
-Use a Python version and PyTorch build compatible with your CUDA system. The tested research environment used Python 3.13, PyTorch 2.14.1+cu130, Transformers 5.24.1, and GGUF 0.19.0. Install the matching PyTorch build separately using the official PyTorch instructions, then install TernaryPEFT:
+Install a PyTorch build compatible with your CUDA system first, following the [official PyTorch installation instructions](https://pytorch.org/get-started/locally/).
 
-```bash
-python -m pip install --pre ternarypeft
-```
+**From source**
 
-For this local source candidate:
+Run from the root of the TernaryPEFT checkout:
 
 ```bash
 python -m pip install .
 ```
 
-The wheel contains Python package code only. It does not include PyTorch CUDA binaries, PrismML, GGUF model weights, adapters, or a tokenizer/model snapshot. Installation and `import ternarypeft` do not download or load a model and do not require CUDA. The currently verified loader itself requires CUDA.
+**From PyPI**
+
+```bash
+python -m pip install --pre ternarypeft
+```
+
+The package does not bundle model weights, CUDA binaries, PrismML, or tokenizer files. Installing or importing it does not download a model or initialize CUDA. The currently validated model loader requires CUDA.
+
+The research environment used Python 3.13, PyTorch `2.14.1+cu130`, Transformers `5.24.1` and GGUF `0.19.0`. See [Colab setup notes](COLAB.md) for the experimental setup.
 
 ## Quick start
 
-You need the original supported GGUF model and matching Hugging Face configuration/tokenizer files. `config_path` is required because the GGUF does not contain all metadata used by this experimental loader.
+You need the original supported GGUF and its matching Hugging Face configuration. The loader requires `config_path` because the GGUF alone does not provide every piece of metadata it uses.
+
+### 1. Load the base and attach a LoRA adapter
 
 ```python
 import torch
@@ -71,6 +86,7 @@ model = TernaryModel.from_gguf(
     dtype="bfloat16",
     device="cuda",
 )
+
 model.add_adapter(
     name="speech",
     rank=8,
@@ -78,68 +94,159 @@ model.add_adapter(
     layers="last:4",
     targets=["gate_proj", "up_proj", "down_proj"],
 )
+```
+
+### 2. Train with PyTorch
+
+Provide your own teacher-forced `batch`, containing `input_ids`, `attention_mask` and `labels`. This is a minimal single-step example; dataset loading and batching are left to your training loop.
+
+```python
 optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=5e-5)
 
-# `batch` contains input_ids, attention_mask, and labels for a teacher-forced batch.
 outputs = model(**batch)
 loss = outputs.loss
 optimizer.zero_grad(set_to_none=True)
 loss.backward()
 optimizer.step()
+```
 
+### 3. Save the adapter
+
+```python
 model.save_adapter("adapter-output")
 ```
 
-`TernaryModel` currently supports one active adapter, BF16, zero LoRA dropout, and selected packed linear modules. It is a training facade, not a general `transformers.PreTrainedModel` replacement. See [API architecture and support boundaries](docs/architecture.md).
+The base GGUF remains unchanged. The example uses direct training; enabling the activation cache is a separate workflow described below.
 
-### Custom objectives
+`TernaryModel` is an experimental training facade, not a drop-in replacement for `transformers.PreTrainedModel`. It currently supports one active adapter, BF16, zero LoRA dropout and selected packed linear modules. See the [API and architecture documentation](docs/architecture.md).
 
-The model returns ordinary forward outputs. Use a user-defined differentiable objective and a standard optimizer; helper losses are available as `causal_token_cross_entropy` and `masked_kl_divergence`.
+## How it works
+
+<p align="center">
+  <img src="docs/readme/workflow.svg" width="100%" alt="Tokenized examples pass through the frozen prefix once. Hidden states are stored on disk, then read by a separate suffix-only training process which produces LoRA adapters.">
+</p>
+
+### Packed weights
+
+The base model stays in its packed representation. During a forward pass, the required weights are restored in BF16 chunks. Only the selected adapter parameters are updated by the optimizer.
+
+### Frozen-prefix activation cache
+
+In the validated Bonsai configuration, the first 60 blocks are frozen and adapters are attached to selected MLP projections in the final four blocks.
+
+- **Prepare:** run the frozen prefix over the tokenized dataset and store its output hidden states.
+- **Train:** load the cached states and the model suffix. Run the forward pass, loss, backward pass and optimizer step on that suffix.
+- **Reuse:** read the same cache in a fresh process for another compatible training run, without recomputing or loading the frozen prefix onto the GPU.
+
+The cache is fingerprinted and checksummed. Its compatibility depends on the base weights, tokenizer, chat template, token IDs, prefix boundary, hidden-state dtype, attention/position convention and a fully frozen, zero-dropout prefix. Change any of those and you must rebuild it. Do not cache a trainable or stochastic prefix.
+
+The [cache utility](scripts/activation_cache.py) provides build, inspect and cleanup operations; the M11 runner documents cache-backed training. Fresh-process reuse on the same L4 host is verified. Transfer to another physical GPU is not yet verified.
+
+## Benchmarks
+
+### Training time and memory
+
+| M11 metric | Direct | Cached |
+| :--- | ---: | ---: |
+| Subsequent epoch | 331.10 s | **62.42 s** |
+| Peak allocated VRAM | 8.74 GB | **1.74 GB** |
+| Peak reserved VRAM | 14.59 GB | **2.22 GB** |
+| Supervised tokens/s | 1.015 | **5.383** |
+
+The cached epoch was **5.30× faster** and used **80.1% less peak allocated VRAM**. Allocated and reserved memory are PyTorch measurements, not total physical device usage or minimum GPU requirements.
+
+### When does caching pay off?
+
+<p align="center">
+  <img src="docs/readme/amortization.svg" width="100%" alt="Including cache construction, one cached epoch takes 458.86 seconds versus 331.09 direct. Two cached epochs take 521.28 seconds versus 662.19 direct.">
+</p>
+
+Building the cache took **396.44 s** for 68 records (92.94 MiB). A single epoch was slower when this preparation cost was included. By the end of the second epoch, the cached run had saved 140.91 s in total. The benefit depends on dataset size, sequence lengths, suffix placement and how often the cache is reused.
+
+<details>
+<summary>Benchmark setup and numerical checks</summary>
+
+- Model: PrismML Bonsai 2.5 27B PTQ1_0, revision <code>28a7093cc25bc151cc2b284c5570f12ce343fdcf</code>.
+- Hardware: one Colab NVIDIA L4.
+- Corpus: 48 training examples; 68 cached records, including validation and fixed-length diagnostic examples.
+- Placement: 60 of 64 frozen blocks in the prefix.
+- A fresh process trained the suffix using the cache without loading all 64 blocks onto the GPU.
+- Twelve paired update probes covered 128, 256, 512 and 1024 tokens. Supervised-position logits, loss, gradients and updated adapter parameters matched exactly in those probes.
+- Full-epoch training produced close, but not bit-identical, final adapter weights.
+- Physical 4–12 GB GPUs were not tested. Allocator caps on the L4 are not physical-GPU tests.
+
+</details>
+
+### Does the adapter actually learn?
+
+A small frozen synthetic task tested whether the model could learn an arbitrary symbolic mapping, export the adapter, and reproduce the skill in native PrismML.
+
+| M6 / M11 positive control | Exact held-out answers |
+| :--- | ---: |
+| Original base | 0 / 8 |
+| Direct training | **8 / 8** |
+| Cached training | **7 / 8** |
+
+Disabling the adapter restored the original outputs on **56/56** evaluation prompts. Both training approaches passed the narrow acquisition test, although the cached run missed one held-out answer that the direct run got right.
+
+This is not a general language-quality benchmark. A more complex three-field mapping failed its full acquisition criterion, and conversational, speech and emotion adapter quality remains unconfirmed.
+
+## Custom training objectives
+
+The training facade returns ordinary forward outputs. You can use a differentiable loss of your own or the provided `causal_token_cross_entropy` and `masked_kl_divergence` helpers.
 
 ```python
-from ternarypeft import TernaryModel, causal_token_cross_entropy
+from ternarypeft import causal_token_cross_entropy
 
-outputs = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"])
+outputs = model(
+    input_ids=batch["input_ids"],
+    attention_mask=batch["attention_mask"],
+)
 loss = causal_token_cross_entropy(outputs.logits, batch["labels"])
 ```
 
-A complete toy example is in [`examples/custom_loss.py`](examples/custom_loss.py). It requires the user to supply model files and batches.
+See [`examples/custom_loss.py`](examples/custom_loss.py) for a more complete example using user-supplied model files and batches.
 
-## Frozen-prefix activation cache
+## Checkpoints, export and inference
 
-Caching stores hidden states after a frozen prefix so later runs can load and train only the suffix. Build/inspect/clean commands are in `scripts/activation_cache.py`; the M11 runner documents cache-backed training. A cache is bound to the exact base weights, tokenizer, template, token IDs, prefix boundary, hidden-state dtype, attention/position convention, and zero-dropout frozen prefix. Changing any of these requires a rebuild. Do not cache a prefix that is trainable or stochastic.
+| Operation | What it provides |
+| :--- | :--- |
+| Training checkpoint | Adapter, optimizer/scheduler and RNG state, run metadata and checksums; validated resume through the training CLI. |
+| `save_adapter()` | Portable adapter weights and configuration. |
+| `export_adapter(path, prism_root=...)` | GGUF LoRA export using the externally installed, pinned PrismML converter. |
+| Native evaluation | Generation and quality checks through the matching PrismML runtime. |
 
-The cache is reusable across processes when those compatibility checks pass. Fresh-process reads were verified on the same L4 host; transfer to a second physical GPU was not tested.
+TernaryPEFT handles teacher-forced training, not autoregressive generation. Its `native-eval` CLI and scripts are experimental tools for evaluating the exported adapter in the original runtime. Neither PrismML nor the model is bundled with the package.
 
-## Checkpoints, export, and inference
+## Support and limitations
 
-Training checkpoints preserve adapter weights, optimizer/scheduler and RNG state, run metadata, and checksums; the training CLI can resume from a validated checkpoint. `save_adapter()` writes portable adapter weights and configuration. `export_adapter(path, prism_root=...)` invokes the externally installed, pinned PrismML LoRA converter. The base GGUF is not modified or requantized.
+| Component | Current scope |
+| :--- | :--- |
+| Model | Bonsai 2.5 27B PTQ1_0, pinned revision only. |
+| Training | CUDA, BF16, one active LoRA adapter, zero LoRA dropout, selected packed linear modules. |
+| Activation caching | Fully frozen prefix, fixed inputs and compatible execution settings. |
+| Export and inference | GGUF LoRA via the matching external PrismML converter and runtime. |
 
-Run generation and quality evaluation with the matching original PrismML runtime. The package's `native-eval` CLI and scripts are experimental research tooling, not a bundled inference engine. Keep the base model and PrismML installation under their own license terms and follow their usage instructions.
+Other PTQ1_0 models, quantizers and arbitrary GGUF files are not validated end to end. CPU training and other GPU architectures are not established. PyTorch-to-PrismML numerical agreement is approximate, and cache construction and host RAM can outweigh the benefits on short runs. The small synthetic evaluations do not establish production readiness or general instruction-following quality.
 
-## Reproducibility
+Roadmap: improve portability, documentation and reproducibility on the current supported layout before expanding model families, precision options, multi-adapter training or low-memory hardware support.
 
-See the [activation cache commands](scripts/activation_cache.py), [Colab setup notes](COLAB.md), and [architecture and support boundaries](docs/architecture.md). Model files, adapters, activation caches, optimizer states, and generated model artifacts are excluded from this source distribution.
+## Documentation
 
-## Limitations
+| Resource | Description |
+| :--- | :--- |
+| [Architecture](docs/architecture.md) | API, design and support boundaries. |
+| [Colab setup](COLAB.md) | Experimental environment and setup. |
+| [Activation cache](scripts/activation_cache.py) | Cache operations. |
+| [Custom loss example](examples/custom_loss.py) | User-defined training objectives. |
+| [Contributing](CONTRIBUTING.md) | Development and contribution guidance. |
+| [Security](SECURITY.md) | Private vulnerability reporting. |
+| [Citation](CITATION.cff) | Citation metadata. |
 
-- One Bonsai PTQ1_0 revision and one L4 research environment are validated.
-- No broad architecture, arbitrary GGUF, CPU training, or alternative-GPU support is claimed.
-- No confirmed physical 4–12 GB GPU support; allocator limits on an L4 are not equivalent.
-- Numerical Torch-to-PrismML agreement is approximate.
-- Cache build time and host-RAM cost can outweigh savings for short runs.
-- Adapter placement, active-adapter count, dtype, and dropout support are restricted.
-- Application-specific SpeechLoRA and EmotionLoRA quality is not established.
-- The package is alpha software; review the limits above and validate it against your own data before relying on it.
+Model files, adapters, activation caches, optimizer states and generated model artifacts are excluded from the source distribution.
 
-## Roadmap
+## License
 
-Improve portability and documentation around the current tested layout first. Additional model families, multi-adapter training, broader precision support, and lower-memory hardware remain future work and are not promised by this alpha.
+TernaryPEFT is distributed under the [Apache License 2.0](LICENSE). Third-party model and runtime rights are separate. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and upstream license information.
 
-## Contributing, security, and license
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Please report security issues privately as described in `SECURITY.md`.
-
-The source declares Apache-2.0. Third-party model/runtime rights are separate; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Citation metadata: [`CITATION.cff`](CITATION.cff).
+<p align="center"><sub>Original packed model · PyTorch training · Native GGUF adapters</sub></p>
