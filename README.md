@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/benchmark.svg" width="100%" alt="M11 benchmark: cached epochs take 62.42 seconds instead of 331.10, and peak allocated VRAM drops from 8.74 GB to 1.74 GB.">
+  <img src="docs/readme/benchmark.svg" width="100%" alt="Training benchmark: cached epochs take 62.42 seconds instead of 331.10, and peak allocated VRAM drops from 8.74 GB to 1.74 GB.">
 </p>
 
 > **Alpha · 0.1.0a1.** Validated end to end on one model: Bonsai 2.5 27B PTQ1_0, using one NVIDIA L4. The figures above describe cached suffix training on 48 examples, with 60 of 64 transformer blocks frozen. They exclude the one-time cache construction cost. This is not a general-purpose GGUF trainer.
@@ -140,13 +140,13 @@ In the validated Bonsai configuration, the first 60 blocks are frozen and adapte
 
 The cache is fingerprinted and checksummed. Its compatibility depends on the base weights, tokenizer, chat template, token IDs, prefix boundary, hidden-state dtype, attention/position convention and a fully frozen, zero-dropout prefix. Change any of those and you must rebuild it. Do not cache a trainable or stochastic prefix.
 
-The [cache utility](scripts/activation_cache.py) provides build, inspect and cleanup operations; the M11 runner documents cache-backed training. Fresh-process reuse on the same L4 host is verified. Transfer to another physical GPU is not yet verified.
+The [cache utility](scripts/activation_cache.py) provides build, inspect and cleanup operations; the `ternarypeft train` command supports cache-backed training. Fresh-process reuse on the same L4 host is verified. Transfer to another physical GPU is not yet verified.
 
 ## Benchmarks
 
 ### Training time and memory
 
-| M11 metric | Direct | Cached |
+| Metric | Direct | Cached |
 | :--- | ---: | ---: |
 | Subsequent epoch | 331.10 s | **62.42 s** |
 | Peak allocated VRAM | 8.74 GB | **1.74 GB** |
@@ -181,7 +181,7 @@ Building the cache took **396.44 s** for 68 records (92.94 MiB). A single epoch 
 
 A small frozen synthetic task tested whether the model could learn an arbitrary symbolic mapping, export the adapter, and reproduce the skill in native PrismML.
 
-| M6 / M11 positive control | Exact held-out answers |
+| Synthetic positive control | Exact held-out answers |
 | :--- | ---: |
 | Original base | 0 / 8 |
 | Direct training | **8 / 8** |
