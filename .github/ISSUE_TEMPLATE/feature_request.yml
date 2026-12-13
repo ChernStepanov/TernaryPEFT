@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Feature request
+description: Suggest a focused improvement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and proposed change
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Use case and compatibility impact
+    validations:
+      required: true

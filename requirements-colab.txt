@@ -1,0 +1,10 @@
+# Colab's CUDA build of PyTorch is provisioned by the runtime. The bootstrap
+# checks it and deliberately does not replace the CUDA wheel.
+transformers==5.24.1
+accelerate==1.16.0
+gguf==0.19.0
+safetensors==0.8.0
+huggingface_hub==2.7.0
+numpy==2.5.5
+requests==2.34.2
+pyyaml==6.0.4

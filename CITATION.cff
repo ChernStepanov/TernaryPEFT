@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If TernaryPEFT contributes to your work, please cite this software."
+title: "TernaryPEFT"
+authors:
+  - family-names: Stepanov
+    given-names: Chern
+version: 0.1.0a1
+date-released: 2026-12-13
+license: Apache-2.0
+type: software

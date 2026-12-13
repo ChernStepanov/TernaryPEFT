@@ -1,0 +1,32 @@
+{
+  "base_model": {
+    "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+    "filename": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+    "sha256": "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe",
+    "architecture": "Qwen3_5ForCausalLM",
+    "quantization": "PTQ1_0"
+  },
+  "tokenizer": {
+    "repo": "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit",
+    "revision": "aa432fd0e17612f6684e728d4d3c42b6656bcabb"
+  },
+  "prism": {
+    "revision": "cefef7c9d1415814ef2d00ca721ee1b8a6984d55",
+    "tag": "prism-b12368-cefef7c"
+  },
+  "lora": {
+    "target_last_blocks": 4,
+    "target_modules": ["gate_proj", "up_proj", "down_proj"],
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.0,
+    "default_learning_rate": 0.0001
+  },
+  "diagnostics": {
+    "parity_min_tokens": 1000,
+    "parity_sequences_min": 10,
+    "parity_sequences_max": 20,
+    "training_lengths": [128, 256, 512, 1024]
+  }
+}

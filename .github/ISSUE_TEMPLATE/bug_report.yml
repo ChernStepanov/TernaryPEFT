@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Bug report
+description: Report a reproducible TernaryPEFT issue
+body:
+  - type: markdown
+    attributes:
+      value: Do not include credentials, private datasets, or model weights.
+  - type: input
+    id: version
+    attributes:
+      label: TernaryPEFT version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Python, PyTorch, CUDA, GPU, and model format/revision
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps and expected/actual behavior
+    validations:
+      required: true

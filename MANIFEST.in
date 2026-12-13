@@ -1,0 +1,17 @@
+include README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md CITATION.cff THIRD_PARTY_NOTICES.md
+recursive-include licenses *.txt
+include pytest.ini
+recursive-include docs *.md
+include configs/bonsai-ptq1.json
+include scripts/activation_cache.py scripts/evaluate_m10_protocol_control.py
+include scripts/m11_cache_benchmark.py scripts/m11_cache_portability.py
+include examples/custom_loss.py examples/sft.py
+recursive-include examples/grammars *.md *.gbnf
+recursive-exclude experiments *
+recursive-exclude outputs *
+recursive-exclude release-assets *
+recursive-exclude examples/m6-y-only *
+recursive-exclude examples *.ipynb *.jsonl
+recursive-exclude dist *
+recursive-exclude build *
+global-exclude *.py[cod] __pycache__ .DS_Store *.tmp *.gguf *.safetensors *.pt *.bin

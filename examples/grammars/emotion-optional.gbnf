@@ -1,0 +1,10 @@
+# Accept either ordinary neutral text or exactly one outer emotion wrapper.
+# In payload text, the only forbidden literal sequences are the protocol's
+# opening prefix (`<emotion `) and closing tag (`</emotion>`), preventing an
+# accidental nested/stray tag while allowing other angle-bracket text.
+root ::= neutral | tagged
+neutral ::= safe-char*
+tagged ::= "<emotion type=\"" label "\">" body "</emotion>"
+label ::= "happy" | "sad" | "angry" | "surprised" | "fear" | "disgust" | "questioning" | "skeptical" | "confused" | "thinking" | "curious" | "attentive" | "amused" | "ironic" | "concerned" | "embarrassed" | "disappointed" | "confident"
+body ::= safe-char+
+safe-char ::= [^<] | "<" [^e/] | "<e" [^m] | "<em" [^o] | "<emo" [^t] | "<emot" [^i] | "<emoti" [^o] | "<emotio" [^n] | "<emotion" [^ ] | "</" [^e] | "</e" [^m] | "</em" [^o] | "</emo" [^t] | "</emot" [^i] | "</emoti" [^o] | "</emotio" [^n] | "</emotion" [^>]
