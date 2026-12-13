@@ -62,7 +62,7 @@ python -m pip install .
 **From PyPI**
 
 ```bash
-python -m pip install --pre ternarypeft
+python -m pip install ternarypeft
 ```
 
 The package does not bundle model weights, CUDA binaries, PrismML, or tokenizer files. Installing or importing it does not download a model or initialize CUDA. The currently validated model loader requires CUDA.
