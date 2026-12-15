@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/readme/mark.svg" width="100" alt="TernaryPEFT">
-</p>
-
 <h1 align="center">TernaryPEFT</h1>
 
 <p align="center">
@@ -22,10 +18,6 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#support-and-limitations">Support</a>
-</p>
-
-<p align="center">
-  <img src="docs/readme/benchmark.svg" width="100%" alt="Training benchmark: cached epochs take 62.42 seconds instead of 331.10, and peak allocated VRAM drops from 8.74 GB to 1.74 GB.">
 </p>
 
 > **Alpha · 0.1.0a1.** Validated end to end on one model: Bonsai 2.5 27B PTQ1_0, using one NVIDIA L4. The figures above describe cached suffix training on 48 examples, with 60 of 64 transformer blocks frozen. They exclude the one-time cache construction cost. This is not a general-purpose GGUF trainer.
