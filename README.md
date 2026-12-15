@@ -114,10 +114,6 @@ The base GGUF remains unchanged. The example uses direct training; enabling the 
 
 ## How it works
 
-<p align="center">
-  <img src="docs/readme/workflow.svg" width="100%" alt="Tokenized examples pass through the frozen prefix once. Hidden states are stored on disk, then read by a separate suffix-only training process which produces LoRA adapters.">
-</p>
-
 ### Packed weights
 
 The base model stays in its packed representation. During a forward pass, the required weights are restored in BF16 chunks. Only the selected adapter parameters are updated by the optimizer.
